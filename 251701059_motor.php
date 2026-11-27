@@ -23,7 +23,7 @@ function adim(array $s, string $a): array {
         }
         $fiyat = $u['fiyat'];
         if ($m['tip'] === 'Burslu Öğrenci' || $m['tip'] === 'Öğrenci') {
-            $fiyat = (int)round($u['fiyat'] * 0.85);
+            $fiyat = $u['fiyat'] - intdiv($u['fiyat'] * 15, 100);
         }
         $metin = $m['ad'] . ' (' . $m['tip'] . ', bütçe ' . $m['butce'] . ' TL) ' . $u['ad'] . ' istiyor → ';
         $ceza = 0;
@@ -77,13 +77,16 @@ function adim(array $s, string $a): array {
             $s['log'][] = 'Tedarik sorunu';
         }
     } elseif ($a === 'G') {
+        if ($s['gunluk_musteri'] < 5) {
+            return $s;
+        }
         $s['kasa'] -= 50 + 10 * $s['gun'];
         foreach (['tost', 'hamburger'] as $k) {
             $s['urunler'][$k]['stok'] -= intdiv($s['urunler'][$k]['stok'], 2);
         }
-        if ($s['gunluk_ret'] > 0) {
+        if ($s['gunluk_ret'] >= 2) {
             $s['memnuniyet'] -= 5;
-        } else {
+        } elseif ($s['gunluk_ret'] === 0) {
             $s['memnuniyet'] = min(100, $s['memnuniyet'] + 3);
         }
         $s['log'][] = 'Gün ' . $s['gun'] . ' kapandı';
@@ -96,15 +99,19 @@ function adim(array $s, string $a): array {
         if ($s['gun'] > 5) {
             $s['gun'] = 5;
             $s['bitti'] = true;
+            $s['kazandi'] = $s['kasa'] > 1000 && $s['memnuniyet'] >= 50;
         }
     } elseif (str_starts_with($a, 'T-')) {
         $p = explode('-', $a);
         $k = $p[1];
-        $adet = (int)$p[2];
-        $s['kasa'] -= $s['urunler'][$k]['fiyat'] * 2 * $adet;
+        $adet = min(10, (int)$p[2]);
+        $maliyet = $s['urunler'][$k]['fiyat'] * 2 * $adet;
+        if ($adet >= 5) {
+            $maliyet = intdiv($maliyet * 80, 100);
+        }
+        $s['kasa'] -= $maliyet;
         $s['urunler'][$k]['stok'] += $adet;
         $s['log'][] = $s['urunler'][$k]['ad'] . ' tedarik: ' . $adet . ' adet';
     }
     return $s;
 }
-bağlam menüsü var
